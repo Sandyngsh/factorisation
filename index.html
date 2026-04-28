@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factorization Master Challenge</title>
+    <!-- Confetti Library -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --bg: #f0f2f5;
+            --text: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Left Panel - Progress Tracking */
+        #sidebar {
+            width: 250px;
+            background: #fff;
+            border-right: 2px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+        }
+
+        #sidebar h2 { font-size: 1.2rem; border-bottom: 2px solid var(--primary); padding-bottom: 10px; }
+
+        .q-status {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            padding: 10px;
+            border-radius: 8px;
+            background: #f9f9f9;
+            transition: 0.3s;
+        }
+
+        .q-status.current { border: 2px solid var(--primary); background: #eef6ff; }
+        .q-status.correct { color: var(--success); }
+        .q-status.wrong { color: var(--error); }
+
+        .status-icon { margin-right: 15px; font-weight: bold; }
+
+        /* Main Content */
+        #main {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .game-container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        .question-box h1 { font-size: 2.5rem; margin-bottom: 10px; color: var(--primary); }
+        .method-tag {
+            display: inline-block;
+            background: #eee;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="text"] {
+            width: 80%;
+            padding: 15px;
+            font-size: 1.2rem;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus { border-color: var(--primary); }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover { background: #357abd; transform: translateY(-2px); }
+
+        /* Results Screen */
+        #result-screen { display: none; }
+        .score-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            margin: 0 auto 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h2>Progress</h2>
+        <div id="progress-list">
+            <!-- Questions 1-10 will be injected here -->
+        </div>
+    </div>
+
+    <div id="main">
+        <!-- Game Screen -->
+        <div id="game-screen" class="game-container">
+            <div class="question-box">
+                <div id="method" class="method-tag">Common Factor</div>
+                <p>Factorize the expression:</p>
+                <h1 id="expression">2x + 6</h1>
+                <input type="text" id="answerInput" placeholder="e.g. (x+1)(x+2)" autocomplete="off">
+                <br>
+                <button onclick="submitAnswer()">Submit Answer</button>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="game-container">
+            <h1>Game Complete!</h1>
+            <div class="score-circle" id="finalScore">0/10</div>
+            <h2 id="feedbackMsg">Great Job!</h2>
+            <p id="encouragement"></p>
+            <button onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+<script>
+    const questions = [
+        { q: "3x + 12", a: ["3(x+4)"], type: "Common Factor" },
+        { q: "x^2 - 16", a: ["(x-4)(x+4)", "(x+4)(x-4)"], type: "Difference of Squares" },
+        { q: "x^2 + 5x + 6", a: ["(x+2)(x+3)", "(x+3)(x+2)"], type: "Trinomial (a=1)" },
+        { q: "5y^2 - 20", a: ["5(y-2)(y+2)", "5(y+2)(y-2)"], type: "Common Factor + DOTS" },
+        { q: "x^2 - 10x + 25", a: ["(x-5)^2", "(x-5)(x-5)"], type: "Perfect Square Trinomial" },
+        { q: "2a^2 + 6a", a: ["2a(a+3)"], type: "Common Factor" },
+        { q: "x^2 + 2x - 8", a: ["(x+4)(x-2)", "(x-2)(x+4)"], type: "Trinomial" },
+        { q: "4x^2 - 49", a: ["(2x-7)(2x+7)", "(2x+7)(2x-7)"], type: "Difference of Squares" },
+        { q: "x^2 - 11x + 24", a: ["(x-8)(x-3)", "(x-3)(x-8)"], type: "Trinomial" },
+        { q: "xy + 2x + 3y + 6", a: ["(x+3)(y+2)", "(y+2)(x+3)"], type: "Factorizing by Grouping" }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let userResults = [];
+
+    // Initialize Sidebar
+    const progressList = document.getElementById('progress-list');
+    function initSidebar() {
+        progressList.innerHTML = '';
+        for (let i = 0; i < questions.length; i++) {
+            const div = document.createElement('div');
+            div.className = `q-status ${i === 0 ? 'current' : ''}`;
+            div.id = `q-stat-${i}`;
+            div.innerHTML = `<span class="status-icon">${i + 1}</span> Question ${i + 1}`;
+            progressList.appendChild(div);
+        }
+    }
+
+    // Sound Engine
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'correct') {
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+            osc.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.2); // C6
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'wrong') {
+            osc.frequency.setValueAtTime(220, audioCtx.currentTime); // A3
+            osc.frequency.linearRampToValueAtTime(110, audioCtx.currentTime + 0.2); // A2
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+    }
+
+    function loadQuestion() {
+        if (currentIdx >= questions.length) {
+            showResults();
+            return;
+        }
+        const q = questions[currentIdx];
+        document.getElementById('expression').innerText = q.q;
+        document.getElementById('method').innerText = q.type;
+        document.getElementById('answerInput').value = '';
+        document.getElementById('answerInput').focus();
+
+        // Update sidebar
+        document.querySelectorAll('.q-status').forEach(el => el.classList.remove('current'));
+        document.getElementById(`q-stat-${currentIdx}`).classList.add('current');
+    }
+
+    function submitAnswer() {
+        const userInput = document.getElementById('answerInput').value.replace(/\s+/g, '').toLowerCase();
+        const q = questions[currentIdx];
+        
+        // Check against acceptable answers
+        const isCorrect = q.a.some(validAns => 
+            validAns.replace(/\s+/g, '').toLowerCase() === userInput
+        );
+
+        const sidebarEl = document.getElementById(`q-stat-${currentIdx}`);
+
+        if (isCorrect) {
+            score++;
+            sidebarEl.classList.add('correct');
+            sidebarEl.innerHTML = `<span class="status-icon">✓</span> Question ${currentIdx + 1}`;
+            playSound('correct');
+        } else {
+            sidebarEl.classList.add('wrong');
+            sidebarEl.innerHTML = `<span class="status-icon">✗</span> Question ${currentIdx + 1}`;
+            playSound('wrong');
+        }
+
+        currentIdx++;
+        loadQuestion();
+    }
+
+    function showResults() {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('finalScore').innerText = `${score}/10`;
+
+        const feedback = document.getElementById('feedbackMsg');
+        const encouragement = document.getElementById('encouragement');
+
+        if (score >= 8) {
+            feedback.innerText = "Master of Algebra!";
+            encouragement.innerText = "Exceptional work! You've mastered multiple factorization methods.";
+            // Trigger Confetti
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        } else if (score >= 5) {
+            feedback.innerText = "Good Effort!";
+            encouragement.innerText = "You're getting the hang of it! Review the ones you missed to get a perfect score.";
+        } else {
+            feedback.innerText = "Keep Practicing!";
+            encouragement.innerText = "Factorization can be tricky! Don't give up—try again and focus on finding common factors first.";
+        }
+    }
+
+    // Allow "Enter" key to submit
+    document.getElementById('answerInput').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') submitAnswer();
+    });
+
+    initSidebar();
+    loadQuestion();
+</script>
+</body>
+</html>
